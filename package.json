@@ -1,0 +1,19 @@
+{
+	"name": "@review-pilot/tooling",
+	"version": "1.0.0",
+	"type": "module",
+	"exports": {
+		".": "./src/index.js"
+	},
+	"engines": {
+		"node": ">=26.10.0",
+		"pnpm": "^12.8.2"
+	},
+	"packageManager": "pnpm@12.8.2",
+	"scripts": {
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"vitest": "^5.1.2"
+	}
+}
