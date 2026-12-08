@@ -9,3 +9,4 @@ A public test package for a pilot of automated pull request reviews. A private t
 ## API
 
 - `formatBanner( name, { greeting } )`: returns `<greeting>, <name>!`. The default greeting is "Hello".
+- The default export is not available. Import `formatBanner` by name.
