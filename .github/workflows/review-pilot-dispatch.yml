@@ -10,10 +10,8 @@ permissions: {}
 
 jobs:
   dispatch:
-    # Pull requests from forks get no secrets. Only pull requests of trusted authors start a review.
-    if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains( fromJSON( '["OWNER", "MEMBER", "COLLABORATOR"]' ), github.event.pull_request.author_association )
+    # Pull requests from forks get no secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,10 +22,27 @@ jobs:
           client-id: ${{ vars.REVIEW_PILOT_APP_CLIENT_ID }}
           private-key: ${{ secrets.REVIEW_PILOT_APP_PRIVATE_KEY }}
           owner: PzanTest
-          repositories: review-pilot-main
+          repositories: review-pilot-main,review-pilot-tooling
           permission-actions: write
+          permission-metadata: read
+
+      # `author_association` in the event shows only a public membership of the organization.
+      # Thus, ask GitHub for the permission of the author, as `claude-code-action` does.
+      - name: Make sure that the author can write to this repository
+        id: author
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission)
+          echo "Permission of $AUTHOR: $permission"
+          case "$permission" in
+            admin|write) echo "trusted=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::notice::Only authors with write access start a review." ;;
+          esac
 
       - name: Start the review in review-pilot-main
+        if: steps.author.outputs.trusted == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_REPOSITORY: ${{ github.repository }}
