@@ -1,0 +1,40 @@
+name: Review pilot dispatch
+
+# Starts the review workflow in the private repository `review-pilot-main` for a pull request of this public repository.
+# The review runs there, so the logs of this public repository show no private code or results.
+on:
+  pull_request:
+    types: [ opened, synchronize, reopened, ready_for_review ]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    # Pull requests from forks get no secrets. Only pull requests of trusted authors start a review.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains( fromJSON( '["OWNER", "MEMBER", "COLLABORATOR"]' ), github.event.pull_request.author_association )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get a token of the review App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.REVIEW_PILOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_PILOT_APP_PRIVATE_KEY }}
+          owner: PzanTest
+          repositories: review-pilot-main
+          permission-actions: write
+
+      - name: Start the review in review-pilot-main
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_EVENT: ${{ github.event.action }}
+        run: >-
+          gh workflow run review-pilot.yml --repo PzanTest/review-pilot-main --ref master
+          -f repository="$PR_REPOSITORY" -f pr_number="$PR_NUMBER" -f head_ref="$HEAD_REF" -f head_sha="$HEAD_SHA" -f event="$PR_EVENT"
